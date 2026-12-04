@@ -30,6 +30,8 @@ END $$;
 
 -- Recria o schema do zero (idempotente) -> testes sempre partem de base limpa
 \ir ../01_schema.sql
+-- O EXCLUDE (anti-sobreposição) vive em outro script, aplicado após o schema.
+\ir ../03_exclude.sql
 
 -- ---------- helpers temporários (somem ao fim da sessão) -------------
 CREATE TEMP TABLE resultado (
@@ -195,12 +197,12 @@ SELECT pg_temp.espera_ok('reserva','válida encostada [12h,14h)',
   $q$INSERT INTO reserva(sala_id,usuario_id,periodo,num_participantes)
      VALUES ((SELECT id FROM sala WHERE nome='LAB-01'),(SELECT id FROM usuario WHERE email='ana@ufpb.br'),
              tstzrange('2026-12-10 12:00+00','2026-12-10 14:00+00','[)'),20)$q$);
--- LACUNA CONHECIDA: sem EXCLUDE ainda, a sobreposição é aceita. Quando o
--- EXCLUDE existir (script 03), este caso deve passar a ser espera_erro 23P01.
-SELECT pg_temp.espera_ok('reserva','LACUNA: sobreposta a [10h,12h) é aceita (EXCLUDE ainda não existe)',
+-- Lacuna fechada pelo 03_exclude.sql: sobreposição na mesma sala é rejeitada.
+-- (A bateria completa de casos do EXCLUDE está em 03_exclude_test.sql.)
+SELECT pg_temp.espera_erro('reserva','sobreposta a [10h,12h) na mesma sala é rejeitada (EXCLUDE)',
   $q$INSERT INTO reserva(sala_id,usuario_id,periodo,num_participantes)
      VALUES ((SELECT id FROM sala WHERE nome='LAB-01'),(SELECT id FROM usuario WHERE email='ana@ufpb.br'),
-             tstzrange('2026-12-10 11:00+00','2026-12-10 13:00+00','[)'),20)$q$);
+             tstzrange('2026-12-10 11:00+00','2026-12-10 13:00+00','[)'),20)$q$, '23P01','reserva_sem_sobreposicao_ex');
 SELECT pg_temp.espera_erro('reserva','fim < início (rejeitado pelo próprio tstzrange)',
   $q$INSERT INTO reserva(sala_id,usuario_id,periodo,num_participantes)
      VALUES ((SELECT id FROM sala WHERE nome='LAB-01'),(SELECT id FROM usuario WHERE email='ana@ufpb.br'),tstzrange('2026-12-10 14:00+00','2026-12-10 10:00+00','[)'),20)$q$, '22000');
