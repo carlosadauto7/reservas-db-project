@@ -1,0 +1,23 @@
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs e temporários
+*.log
+*.tmp
+
+# Editores / SO
+.vscode/
+.idea/
+*.swp
+.DS_Store

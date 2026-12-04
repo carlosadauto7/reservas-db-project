@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: reservas
       POSTGRES_DB: reservas
     ports:
-      - "5440:5432"   # 5432-5434 do host já estão em uso
+      - "5440:5432"   
     volumes:
       - reservas_pgdata:/var/lib/postgresql/data
     healthcheck:
