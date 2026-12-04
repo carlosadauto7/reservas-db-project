@@ -77,7 +77,7 @@ Chaves primárias: `bigint GENERATED ALWAYS AS IDENTITY` (chave substituta, est�
 | `reserva` | `id` | `sala_id → sala`, `usuario_id → usuario` | — | `periodo`, `status`, `num_participantes` NOT NULL; `status` DEFAULT `'ATIVA'`; `criado_em` NOT NULL DEFAULT `now()`; `num_participantes > 0`; checks do período: formato `[)` e `NOT upper_inf` (seção 4) |
 | `log_reserva` | `id` | `reserva_id → reserva` | — | `reserva_id`, `operacao` NOT NULL; `registrado_em` NOT NULL DEFAULT `now()`; `status_anterior`/`status_novo` (DOMAIN `status_reserva`) **nullable** (na criação não há status anterior); `operacao IN (...)` |
 
-Nota: `num_participantes` existe em `reserva` porque a regra "capacidade" será imposta pelo banco (trigger, etapa seguinte): ele compara `num_participantes` com `sala.capacidade`. Sem esse atributo não haveria o que validar.
+Nota: `num_participantes` existe em `reserva` porque a regra "capacidade" é validada pelo banco na function `criar_reserva`: ela compara `num_participantes` com `sala.capacidade`. Sem esse atributo não haveria o que validar.
 
 ## 3. `ON DELETE` de cada FK
 
