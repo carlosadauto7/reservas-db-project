@@ -10,10 +10,11 @@ Tudo isso é responsabilidade do banco (constraints, `EXCLUDE`, triggers e funct
 
 ```
 sql/            scripts numerados (01_schema.sql, 03_exclude.sql, ...)
-sql/tests/      suítes de teste (*_test.sql) e scripts de concorrência (*.sh)
-app/            aplicação-casca em Python
-docs/           der.md (DER e decisões), 3fn.md (justificativa de 3FN),
-                demo_concorrencia.md (roteiro da demo ao vivo)
+sql/tests/      suítes de teste (*_test.sql), instalador e scripts de concorrência
+app/            aplicação-casca em Python (psycopg, sem ORM)
+docs/           der.md (DER conceitual e lógico e decisões), 3fn.md (justificativa de 3FN),
+                demo_concorrencia.md (roteiro da demo ao vivo),
+                prints/ (prints do EXPLAIN ANALYZE antes/depois e testes de concorrência)
 docker-compose.yml
 ```
 
@@ -27,28 +28,82 @@ psql "postgresql://reservas:reservas@localhost:5440/reservas" -c "select version
 O Postgres sobe na porta **5440** do host (5432 costuma estar ocupada por outros bancos locais).
 Usuário, senha e banco: `reservas` (apenas para desenvolvimento).
 
-## Ordem de aplicação dos scripts
-
-| Ordem | Script | O que faz |
-|---|---|---|
-| 1 | `sql/01_schema.sql` | tabelas, chaves, CHECKs (**apaga e recria tudo**) |
-| 2 | `sql/02_seed_base.sql` | dados-base e carga (a cargo da Pessoa B; ainda não existe) |
-| 3 | `sql/03_exclude.sql` | `EXCLUDE` que impede reservas ativas sobrepostas na mesma sala |
-| 4 | `sql/04_triggers.sql` | limite de reservas (BEFORE) e auditoria em `log_reserva` (AFTER) |
-| 5 | `sql/05_functions.sql` | `criar_reserva` e `cancelar_reserva` (`SECURITY DEFINER`) |
+## Instalação completa (do zero)
 
 ```bash
-for f in 01_schema 03_exclude 04_triggers 05_functions; do
-  psql "postgresql://reservas:reservas@localhost:5440/reservas" -v ON_ERROR_STOP=1 -q -f sql/$f.sql
+export DB_URL="postgresql://reservas:reservas@localhost:5440/reservas"
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f sql/00_install.sql
+```
+
+> **Não use `psql -1`** com o instalador: o `07_carga.sql` abre transação própria para desligar e
+> religar o trigger de limite com segurança.
+
+O `00_install.sql` aplica, nesta ordem:
+
+| Ordem | Script | O que faz | Responsável |
+|---|---|---|---|
+| 1 | `sql/01_schema.sql` | tabelas, chaves, CHECKs, DOMAIN (**apaga e recria tudo**) | A |
+| 2 | `sql/03_exclude.sql` | `EXCLUDE` que impede reservas ativas sobrepostas na mesma sala | A |
+| 3 | `sql/04_triggers.sql` | limite de 3 reservas futuras (BEFORE) e auditoria (AFTER) | A |
+| 4 | `sql/02_seed_base.sql` | 57 usuários, 24 salas, 8 recursos, 88 vínculos | B |
+| 5 | `sql/05_functions.sql` | `criar_reserva` e `cancelar_reserva` (`SECURITY DEFINER`) | A |
+| 6 | `sql/06_views.sql` | `v_agenda_dia` e `v_reservas_usuario` | B |
+| 7 | `sql/07_carga.sql` | 10.000 reservas sintéticas, sem sobreposição | B |
+| 8 | `sql/08_ocupacao.sql` | `taxa_ocupacao` e `mv_ocupacao_mensal` + índice único | B |
+| 9 | `sql/10_indices.sql` | índices de reservas por usuário e auditoria | B |
+| 10 | `sql/11_role.sql` | role `app_reservas` e privilégios mínimos | B |
+| — | `REFRESH MATERIALIZED VIEW mv_ocupacao_mensal` | atualiza a matview após a carga | B |
+
+`09_consultas.sql` é analítico (não instala nada) e pode ser rodado depois da instalação.
+
+### Instalação manual (script por script)
+
+```bash
+for f in 01_schema 03_exclude 04_triggers 02_seed_base 05_functions \
+         06_views 07_carga 08_ocupacao 10_indices 11_role; do
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f sql/$f.sql || exit 1
 done
+psql "$DB_URL" -c "REFRESH MATERIALIZED VIEW mv_ocupacao_mensal;"
 ```
 
 - O `01_schema.sql` faz `DROP ... CASCADE`: rodá-lo de novo apaga os dados. Os scripts seguintes são
   idempotentes.
-- A role `app_reservas` deve existir **antes** do `05_functions.sql` (ou reaplique os `GRANT EXECUTE`
-  depois). As functions revogam `EXECUTE` de `PUBLIC`, e só ela deve poder executá-las.
+- A role `app_reservas` é criada no **11_role.sql**, depois do `05_functions.sql`. O 05 apenas avisa que
+  a role ainda não existe; o 11 concede `EXECUTE` no final. Se você rodar o 05 depois do 11, os
+  `GRANT` continuam válidos.
 - Na carga de dados é permitido `ALTER TABLE reserva DISABLE TRIGGER trg_reserva_limite` (reabilite
   depois). O `EXCLUDE` não pode ser desligado, e a capacidade só é validada em `criar_reserva`.
+
+## Consultas analíticas
+
+```bash
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f sql/09_consultas.sql
+```
+
+O arquivo traz as cinco consultas: JOIN (1), GROUP BY/HAVING (2), subconsulta (3), CTE (4) e window
+function (5). As três primeiras são da Pessoa A; as duas últimas, da Pessoa B.
+
+## Aplicação
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r app/requirements.txt
+export DATABASE_URL="postgresql://app_reservas:app_reservas_dev@localhost:5440/reservas"
+.venv/bin/python app/main.py
+```
+
+Menu:
+
+```
+1 - Agenda de uma sala em um dia
+2 - Criar reserva
+3 - Cancelar reserva
+4 - Relatório de ocupação por sala/mês
+0 - Sair
+```
+
+A aplicação conecta como `app_reservas` e só usa as views, a matview e as functions. Ela **não** lê
+tabelas e **não** valida conflito/limite/capacidade: apenas repassa o SQLSTATE do banco.
 
 ## Testes
 
@@ -62,15 +117,36 @@ Criar o banco de testes (uma vez):
 psql "postgresql://reservas:reservas@localhost:5440/reservas" -c "CREATE DATABASE reservas_test;"
 ```
 
-Rodar as suítes (a partir da raiz do repositório). Cada uma aplica os scripts de que precisa:
+### Suíte completa da Pessoa B
 
 ```bash
 export TEST_URL="postgresql://reservas:reservas@localhost:5440/reservas_test"
+bash sql/tests/run_b.sh
+```
 
-psql "$TEST_URL" -f sql/tests/01_schema_test.sql      # tabelas e restrições
-psql "$TEST_URL" -f sql/tests/03_exclude_test.sql     # EXCLUDE (sobreposição)
-psql "$TEST_URL" -f sql/tests/04_triggers_test.sql    # limite e auditoria
-psql "$TEST_URL" -f sql/tests/05_functions_test.sql   # criar/cancelar reserva
+O `run_b.sh` roda, em ordem: `02_seed_test`, `06_views_test`, `07_carga_test`, `08_ocupacao_test`,
+`09_consultas_test`, `10_indices_test`, `11_role_test` e `00_install_test.sh`.
+
+### Suítes individuais
+
+```bash
+# Pessoa A
+psql "$TEST_URL" -f sql/tests/01_schema_test.sql      # tabelas e restrições (56 casos)
+psql "$TEST_URL" -f sql/tests/03_exclude_test.sql     # EXCLUDE (24 casos)
+psql "$TEST_URL" -f sql/tests/04_triggers_test.sql    # limite e auditoria (60 casos)
+psql "$TEST_URL" -f sql/tests/05_functions_test.sql   # criar/cancelar reserva (72 casos)
+
+# Pessoa B
+psql "$TEST_URL" -f sql/tests/02_seed_test.sql        # seed (21 casos)
+psql "$TEST_URL" -f sql/tests/06_views_test.sql       # views (17 casos)
+psql "$TEST_URL" -f sql/tests/07_carga_test.sql       # carga (20 casos)
+psql "$TEST_URL" -f sql/tests/08_ocupacao_test.sql    # ocupação (19 casos)
+psql "$TEST_URL" -f sql/tests/09_consultas_test.sql   # consultas (17 casos)
+psql "$TEST_URL" -f sql/tests/10_indices_test.sql     # índices e EXPLAIN (14 casos)
+psql "$TEST_URL" -f sql/tests/11_role_test.sql        # role e privilégios (32 casos)
+
+# Instalação do zero + reaplicação
+bash sql/tests/00_install_test.sh
 ```
 
 Cada suíte termina com `TODOS OS CASOS PASSARAM` ou falha com erro (exit diferente de 0).

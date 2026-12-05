@@ -1,8 +1,62 @@
-# DER lógico — Sistema de Reserva de Salas e Laboratórios
+# DER (Conceitual e Lógico) — Sistema de Reserva de Salas e Laboratórios
 
 > Status: **aprovado** (com 3 ajustes: log usa DOMAIN nullable; sem CONCLUIDA; `ativo/ativa/criado_em/registrado_em` NOT NULL DEFAULT).
 
-## 1. Diagrama
+## 1. DER Conceitual (Modelo Entidade-Relacionamento)
+
+No nível **conceitual**, representamos apenas as **entidades do domínio**, seus atributos essenciais e os **relacionamentos de negócio** (sem chaves estrangeiras, sem tipos físicos do PostgreSQL e sem tabela associativa — o relacionamento `N:N` entre `SALA` e `RECURSO` aparece diretamente com o atributo de relacionamento `quantidade`):
+
+```mermaid
+erDiagram
+    USUARIO ||--o{ RESERVA : "realiza (1,1) : (0,N)"
+    SALA    ||--o{ RESERVA : "recebe (1,1) : (0,N)"
+    SALA    }o--o{ RECURSO : "possui [quantidade] (0,N) : (0,N)"
+    RESERVA ||--o{ LOG_RESERVA : "registra evento (1,1) : (0,N)"
+
+    USUARIO {
+        string nome
+        string email
+        string perfil
+        bool ativo
+        datetime criado_em
+    }
+    SALA {
+        string nome
+        string tipo
+        int capacidade
+        string localizacao
+        bool ativa
+    }
+    RECURSO {
+        string nome
+    }
+    RESERVA {
+        intervalo periodo
+        string status
+        int num_participantes
+        string finalidade
+        datetime criado_em
+    }
+    LOG_RESERVA {
+        string operacao
+        string status_anterior
+        string status_novo
+        json detalhe
+        datetime registrado_em
+    }
+```
+
+**Leitura conceitual das cardinalidades:**
+- Um **Usuário** realiza de `0` a `N` **Reservas**; cada **Reserva** pertence a exatamente `1` **Usuário**.
+- Uma **Sala** recebe de `0` a `N` **Reservas**; cada **Reserva** ocupa exatamente `1` **Sala**.
+- Uma **Sala** possui de `0` a `N` **Recursos**, e um **Recurso** pode equipar de `0` a `N` **Salas** (`N:N`), com o atributo de relacionamento **`quantidade`**.
+- Uma **Reserva** gera de `0` a `N` registros de **Log de Reserva**; cada **Log** refere-se a exatamente `1` **Reserva**.
+
+---
+
+## 1.1 DER Lógico (Modelo Relacional)
+
+Na passagem do modelo conceitual para o **DER lógico**, resolvemos o relacionamento `N:N` criando a tabela associativa `sala_recurso` com PK composta `(sala_id, recurso_id)`, definimos chaves primárias substitutas (`bigint GENERATED ALWAYS AS IDENTITY`), chaves estrangeiras (`FK`), domínios (`status_reserva`) e tipos físicos do PostgreSQL (`tstzrange`, `timestamptz`, `jsonb`):
 
 ```mermaid
 erDiagram
