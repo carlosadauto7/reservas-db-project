@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reservas de Salas — UFPB</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #f5f7fa; color: #1e293b; }
+    main { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 1.3rem; }
+    #status { font-size: .85rem; padding: 4px 10px; border-radius: 99px; background: #e2e8f0; }
+    #status.ok { background: #dcfce7; color: #166534; }
+    #status.err { background: #fee2e2; color: #991b1b; }
+    nav { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+    nav button { padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; }
+    nav button.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    section { display: none; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px; }
+    section.active { display: block; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: #475569; flex: 1; min-width: 150px; }
+    input, select, button { font: inherit; }
+    input, select { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+    .btn { padding: 8px 16px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; }
+    .btn-danger { background: #dc2626; }
+    .btn-sm { padding: 4px 8px; font-size: .8rem; background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; font-weight: 600; color: #475569; }
+    .msg { padding: 10px 12px; border-radius: 8px; margin-top: 12px; font-size: .9rem; }
+    .msg.ok { background: #dcfce7; color: #166534; }
+    .msg.err { background: #fee2e2; color: #991b1b; }
+    .muted { color: #64748b; font-size: .9rem; }
+    code { background: rgba(0, 0, 0, .07); padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Sistema de Reserva de Salas</h1>
+      <span id="status">Conectando...</span>
+    </header>
+
+    <nav>
+      <button class="active" data-tab="agenda">1. Agenda</button>
+      <button data-tab="criar">2. Criar reserva</button>
+      <button data-tab="cancelar">3. Cancelar reserva</button>
+      <button data-tab="ocupacao">4. Ocupação mensal</button>
+    </nav>
+
+    <!-- 1. Agenda -->
+    <section id="agenda" class="active">
+      <div class="row">
+        <label>Sala <select id="agendaSala"></select></label>
+        <label>Dia <input type="date" id="agendaDia"></label>
+        <button class="btn" id="btnAgenda">Consultar</button>
+      </div>
+      <div id="agendaOut"></div>
+    </section>
+
+    <!-- 2. Criar reserva -->
+    <section id="criar">
+      <form id="formCriar">
+        <div class="row">
+          <label>Usuário <select id="criarUsuario"></select></label>
+          <label>Sala <select id="criarSala"></select></label>
+        </div>
+        <div class="row">
+          <label>Dia <input type="date" id="criarDia" required></label>
+          <label>Início <input type="time" id="criarInicio" value="08:00" required></label>
+          <label>Fim <input type="time" id="criarFim" value="10:00" required></label>
+          <label>Participantes <input type="number" id="criarPart" value="10" required></label>
+        </div>
+        <div class="row">
+          <label>Finalidade <input type="text" id="criarFin" placeholder="Opcional"></label>
+          <button class="btn" type="submit">Criar reserva</button>
+        </div>
+      </form>
+      <div id="criarMsg"></div>
+    </section>
+
+    <!-- 3. Cancelar reserva -->
+    <section id="cancelar">
+      <form id="formCancelar" class="row">
+        <label>ID da reserva <input type="number" id="cancelarId" required></label>
+        <label>Usuário solicitante <select id="cancelarUsuario"></select></label>
+        <button class="btn btn-danger" type="submit">Cancelar</button>
+      </form>
+      <div id="cancelarMsg"></div>
+
+      <div class="row" style="margin-top: 18px">
+        <label style="max-width: 200px">Filtrar lista
+          <select id="filtroStatus">
+            <option value="ATIVA">Ativas</option>
+            <option value="CANCELADA">Canceladas</option>
+            <option value="">Todas</option>
+          </select>
+        </label>
+      </div>
+      <div id="reservasOut"></div>
+    </section>
+
+    <!-- 4. Ocupação mensal -->
+    <section id="ocupacao">
+      <div class="row">
+        <label style="max-width: 200px">Mês <input type="month" id="ocupMes"></label>
+        <button class="btn" id="btnOcup">Consultar</button>
+      </div>
+      <div id="ocupOut"></div>
+    </section>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmtDia = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4);
+    const fmtHora = iso => iso.slice(11, 16);
+
+    async function api(url, body) {
+      const res = await fetch(url, body ? {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      } : undefined);
+      const data = await res.json();
+      if (!res.ok) throw data;
+      return data;
+    }
+
+    function showMsg(el, ok, text, err) {
+      if (ok) {
+        el.innerHTML = `<div class="msg ok">${esc(text)}</div>`;
+      } else {
+        const code = err.code ? `<code>${esc(err.code)}</code> ` : "";
+        const hint = err.hint ? `<br><small>${esc(err.hint)}</small>` : "";
+        el.innerHTML = `<div class="msg err">${code}${esc(err.error || "Erro desconhecido")}${hint}</div>`;
+      }
+    }
+
+    // Abas
+    document.querySelectorAll("nav button").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("nav button, section").forEach(el => el.classList.remove("active"));
+        btn.classList.add("active");
+        $(btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    // 1. Agenda
+    async function loadAgenda() {
+      const sala = $("agendaSala").value, dia = $("agendaDia").value;
+      if (!sala || !dia) return;
+      try {
+        const { reservas } = await api(`/api/agenda?sala_id=${sala}&dia=${dia}`);
+        $("agendaOut").innerHTML = reservas.length
+          ? `<table><thead><tr><th>Horário</th><th>Usuário</th><th>Part.</th><th>Finalidade</th></tr></thead><tbody>` +
+            reservas.map(r => `<tr>
+              <td>${fmtHora(r.inicio)}–${fmtHora(r.fim)}</td>
+              <td>${esc(r.usuario_nome)}</td>
+              <td>${r.num_participantes}</td>
+              <td>${esc(r.finalidade || "—")}</td>
+            </tr>`).join("") + `</tbody></table>`
+          : `<p class="muted">Nenhuma reserva ativa nesse dia.</p>`;
+      } catch (e) {
+        showMsg($("agendaOut"), false, "", e);
+      }
+    }
+
+    // 2. Criar reserva
+    $("formCriar").onsubmit = async ev => {
+      ev.preventDefault();
+      const dia = $("criarDia").value;
+      try {
+        const { reserva_id } = await api("/api/reservas", {
+          usuario_id: Number($("criarUsuario").value),
+          sala_id: Number($("criarSala").value),
+          inicio: `${dia}T${$("criarInicio").value}`,
+          fim: `${dia}T${$("criarFim").value}`,
+          participantes: Number($("criarPart").value),
+          finalidade: $("criarFin").value,
+        });
+        showMsg($("criarMsg"), true, `Reserva #${reserva_id} criada com sucesso.`);
+        loadAgenda();
+        loadReservas();
+      } catch (e) {
+        showMsg($("criarMsg"), false, "", e);
+      }
+    };
+
+    // 3. Cancelar reserva + lista
+    $("formCancelar").onsubmit = async ev => {
+      ev.preventDefault();
+      const id = Number($("cancelarId").value);
+      try {
+        await api("/api/cancelar", { reserva_id: id, usuario_id: Number($("cancelarUsuario").value) });
+        showMsg($("cancelarMsg"), true, `Reserva #${id} cancelada.`);
+        loadAgenda();
+        loadReservas();
+      } catch (e) {
+        showMsg($("cancelarMsg"), false, "", e);
+      }
+    };
+
+    async function loadReservas() {
+      try {
+        const status = $("filtroStatus").value;
+        const { reservas } = await api(`/api/reservas${status ? `?status=${status}` : ""}`);
+        $("reservasOut").innerHTML = reservas.length
+          ? `<table><thead><tr><th>ID</th><th>Sala</th><th>Usuário</th><th>Período</th><th>Status</th><th></th></tr></thead><tbody>` +
+            reservas.map(r => `<tr>
+              <td>#${r.reserva_id}</td>
+              <td>${esc(r.sala_nome)}</td>
+              <td>${esc(r.usuario_nome)}</td>
+              <td>${fmtDia(r.inicio)} ${fmtHora(r.inicio)}–${fmtHora(r.fim)}</td>
+              <td>${esc(r.status)}</td>
+              <td><button class="btn-sm" onclick="document.getElementById('cancelarId').value=${r.reserva_id}">Usar</button></td>
+            </tr>`).join("") + `</tbody></table>`
+          : `<p class="muted">Nenhuma reserva encontrada.</p>`;
+      } catch (e) {
+        showMsg($("reservasOut"), false, "", e);
+      }
+    }
+
+    // 4. Ocupação
+    async function loadOcupacao() {
+      const mes = $("ocupMes").value;
+      if (!mes) return;
+      try {
+        const { salas } = await api(`/api/ocupacao?mes=${mes}`);
+        $("ocupOut").innerHTML = salas.length
+          ? `<table><thead><tr><th>Sala</th><th>Tipo</th><th>Taxa</th><th>Reservas</th></tr></thead><tbody>` +
+            salas.map(s => `<tr>
+              <td>${esc(s.sala_nome)}</td>
+              <td>${esc(s.tipo)}</td>
+              <td>${s.taxa_pct == null ? "—" : s.taxa_pct.toFixed(2) + "%"}</td>
+              <td>${s.total_reservas}</td>
+            </tr>`).join("") + `</tbody></table>`
+          : `<p class="muted">Sem dados para esse mês.</p>`;
+      } catch (e) {
+        showMsg($("ocupOut"), false, "", e);
+      }
+    }
+
+    // Inicialização
+    async function init() {
+      const hoje = new Date();
+      const amanha = new Date(hoje.getTime() + 86400000);
+      const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      $("agendaDia").value = iso(amanha);
+      $("criarDia").value = iso(amanha);
+      $("ocupMes").value = iso(hoje).slice(0, 7);
+
+      $("btnAgenda").onclick = $("agendaSala").onchange = $("agendaDia").onchange = loadAgenda;
+      $("filtroStatus").onchange = loadReservas;
+      $("btnOcup").onclick = $("ocupMes").onchange = loadOcupacao;
+
+      try {
+        const data = await api("/api/init");
+        $("status").textContent = `${data.usuario} @ ${data.db}`;
+        $("status").className = "ok";
+
+        const optSalas = data.salas.map(s => `<option value="${s.sala_id}">${esc(s.sala_nome)} (${esc(s.tipo)})</option>`).join("");
+        const optUsers = data.usuarios.map(u => `<option value="${u.usuario_id}">#${u.usuario_id} ${esc(u.usuario_nome)} (${esc(u.perfil)})</option>`).join("");
+        $("agendaSala").innerHTML = $("criarSala").innerHTML = optSalas;
+        $("criarUsuario").innerHTML = $("cancelarUsuario").innerHTML = optUsers;
+
+        loadAgenda();
+        loadReservas();
+        loadOcupacao();
+      } catch (e) {
+        $("status").textContent = "Sem conexão com o banco";
+        $("status").className = "err";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
