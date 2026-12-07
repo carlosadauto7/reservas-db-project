@@ -1,14 +1,4 @@
--- =====================================================================
--- 09_consultas.sql — Consultas analíticas do projeto
---
--- Consultas 1 a 3 (Pessoa A): JOIN, GROUP BY/HAVING e subconsulta.
---   Mantidas aqui para que o roteiro analítico seja completo e executável.
--- Consultas 4 e 5 (Pessoa B): CTE encadeada e window function (RANK).
---
--- Pré-requisitos: 02_seed_base.sql, 07_carga.sql e 08_ocupacao.sql.
--- Uso:
---   psql "$DB_URL" -v ON_ERROR_STOP=1 -f sql/09_consultas.sql
--- =====================================================================
+
 
 \set ON_ERROR_STOP on
 

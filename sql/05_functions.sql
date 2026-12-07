@@ -1,8 +1,5 @@
--- =====================================================================
--- 05_functions.sql — criar_reserva e cancelar_reserva
--- Pré-requisito: 01, 03 e 04 aplicados. Idempotente (CREATE OR REPLACE).
---
--- Regras de negócio e seus SQLSTATEs (a aplicação decide pelo código):
+
+-- Regras de negócio e seus SQLSTATEs:
 --   RN001 limite de 3 reservas ativas futuras   (trigger trg_reserva_limite)
 --   RN002 usuário inexistente        RN003 usuário inativo
 --   RN004 sala inexistente           RN005 sala inativa
@@ -12,19 +9,7 @@
 --   RN011 reserva inexistente        RN012 sem permissão para cancelar
 --   RN013 reserva já cancelada       RN014 reserva já iniciada
 --
--- Os marcadores "-- [V:...]" identificam cada validação (documentação e
--- alvo do teste de mutação).
---
--- SECURITY DEFINER: roda com os privilégios do DONO, então a role da
--- aplicação só precisa de EXECUTE (sem acesso às tabelas). search_path fixo
--- (pg_temp por último) para evitar que objetos falsos do chamador sejam usados.
--- =====================================================================
 
--- ---------------------------------------------------------------------
--- criar_reserva: valida e insere; devolve o id da reserva.
--- O limite de 3 reservas NÃO é verificado aqui: é do trigger (RN001), que
--- dispara no INSERT e passa direto para a aplicação (não é capturado).
--- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION criar_reserva(
     p_usuario_id    bigint,
     p_sala_id       bigint,
@@ -116,10 +101,9 @@ BEGIN
     RETURN v_id;
 END $$;
 
--- ---------------------------------------------------------------------
--- cancelar_reserva: só o dono ou um ADMIN; só reserva ATIVA e FUTURA.
--- O UPDATE para CANCELADA dispara a auditoria (trg_reserva_auditoria).
--- ---------------------------------------------------------------------
+
+
+
 CREATE OR REPLACE FUNCTION cancelar_reserva(
     p_reserva_id bigint,
     p_usuario_id bigint
@@ -155,8 +139,7 @@ BEGIN
               USING ERRCODE = 'RN011';
     END IF;
 
-    -- permissão ANTES do estado: quem não é dono não descobre o estado da reserva alheia
-    -- [V:RN012] dono ou ADMIN
+
     IF r.usuario_id <> p_usuario_id AND v_perfil <> 'ADMIN' THEN
         RAISE EXCEPTION 'Sem permissão: apenas o dono da reserva ou um ADMIN pode cancelá-la.'
               USING ERRCODE = 'RN012';
@@ -175,11 +158,7 @@ BEGIN
     UPDATE reserva SET status = 'CANCELADA' WHERE id = p_reserva_id;
 END $$;
 
--- ---------------------------------------------------------------------
--- Privilégios: funções nascem com EXECUTE para PUBLIC. Como são SECURITY
--- DEFINER, isso deixaria qualquer role invocá-las; revoga e libera só a
--- role da aplicação (quando existir).
--- ---------------------------------------------------------------------
+
 REVOKE ALL ON FUNCTION criar_reserva(bigint, bigint, timestamptz, timestamptz, integer, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION cancelar_reserva(bigint, bigint) FROM PUBLIC;
 

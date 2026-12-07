@@ -1,18 +1,3 @@
--- =====================================================================
--- 07_carga.sql — Carga sintética de 10.000 reservas (Pessoa B)
---
--- Pré-requisitos: 02_seed_base.sql, 03_exclude.sql e 04_triggers.sql.
---
--- Estratégia para gerar 10.000 reservas válidas sem violar o EXCLUDE:
---   * 24 salas ativas × 120 dias futuros × 7 faixas de 2h = 20.160 slots
---     mutuamente exclusivos (nenhum par colide na mesma sala/horário).
---   * Sorteamos 10.000 slots com ORDER BY random() LIMIT 10000 para criar
---     variação realista de ocupação entre salas e meses.
---   * Apenas trg_reserva_limite é desabilitado dentro da transação e
---     religado antes do COMMIT. O EXCLUDE e a auditoria permanecem ativos.
---
--- ATENÇÃO: apaga reservas e logs existentes (uso em base de demonstração).
--- =====================================================================
 
 \set ON_ERROR_STOP on
 

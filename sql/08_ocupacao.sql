@@ -1,19 +1,4 @@
--- =====================================================================
--- 08_ocupacao.sql — Função taxa_ocupacao e materialized view (Pessoa B)
---
--- Pré-requisitos: 01_schema.sql e 07_carga.sql.
---
--- Regra de cálculo da taxa de ocupação mensal:
---   * Horário útil   : segunda a sexta-feira, das 08:00 às 18:00 (10 h/dia).
---   * Horas ocupadas : soma da interseção de cada reserva ATIVA da sala
---                      com o expediente útil de cada dia do mês.
---   * Fórmula        : 100 × horas_ocupadas / (dias_úteis × 10), arredondado
---                      para 2 casas decimais.
---
--- Segurança:
---   taxa_ocupacao usa SECURITY DEFINER + search_path fixo para que a role
---   app_reservas possa executá-la sem ter SELECT direto em reserva.
--- =====================================================================
+
 
 \set ON_ERROR_STOP on
 

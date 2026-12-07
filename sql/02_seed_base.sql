@@ -1,18 +1,4 @@
--- =====================================================================
--- 02_seed_base.sql — Dados-base do sistema (Pessoa B)
---
--- Pré-requisito : 01_schema.sql aplicado.
--- Idempotência  : garantida via ON CONFLICT (...) DO NOTHING.
---
--- O que este script popula:
---   * 57 usuários (7 fixos para demonstração + 50 alunos sintéticos);
---   * 24 espaços (16 salas no Bloco A + 8 laboratórios no Bloco B);
---   * 8 recursos físicos e 88 vínculos na associativa sala_recurso.
---
--- Regra da demo:
---   O usuário demo@ufpb.br NÃO recebe reservas em 07_carga.sql para
---   começar zerado e permitir criar/cancelar sem bater no limite de 3.
--- =====================================================================
+
 
 \set ON_ERROR_STOP on
 
@@ -58,11 +44,7 @@ SELECT
 FROM generate_series(1, 16) AS numero
 ON CONFLICT (nome) DO NOTHING;
 
--- ---------------------------------------------------------------------
--- 4. Laboratórios: Laboratório 01 até Laboratório 08 (8 registros)
---    A expressão 20 + ((numero - 1) % 3) * 10 alterna capacidades:
---    20, 30 e 40 lugares.
--- ---------------------------------------------------------------------
+
 INSERT INTO sala (nome, tipo, capacidade, localizacao)
 SELECT
     'Laboratório ' || lpad(numero::text, 2, '0') AS nome,
@@ -87,12 +69,9 @@ VALUES
     ('Lousa digital')
 ON CONFLICT (nome) DO NOTHING;
 
--- ---------------------------------------------------------------------
--- 6. Vínculos sala_recurso (24×3 + 8×2 = 88 registros)
---    Os IDs são resolvidos por JOIN (sem valores fixos no código).
--- ---------------------------------------------------------------------
 
--- 6.1 Recursos básicos presentes em todas as 24 salas e laboratórios
+
+
 INSERT INTO sala_recurso (sala_id, recurso_id, quantidade)
 SELECT
     s.id AS sala_id,

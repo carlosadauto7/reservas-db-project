@@ -1,11 +1,5 @@
--- =====================================================================
--- 01_schema.sql — Sistema de Reserva de Salas e Laboratórios
--- Apenas tabelas, PK/FK/UNIQUE/NOT NULL/CHECK.
--- (EXCLUDE, triggers, functions, views e índices extras: etapas seguintes)
--- Idempotente: pode ser reexecutado.
--- =====================================================================
 
--- ---------- Limpeza (ordem inversa de dependência) -------------------
+
 DROP TABLE IF EXISTS log_reserva  CASCADE;
 DROP TABLE IF EXISTS reserva      CASCADE;
 DROP TABLE IF EXISTS sala_recurso CASCADE;

@@ -22,7 +22,7 @@ docker-compose.yml
 
 ```bash
 docker compose up -d
-psql "postgresql://reservas:reservas@localhost:5440/reservas" -c "select version();"
+
 ```
 
 O Postgres sobe na porta **5440** do host (5432 costuma estar ocupada por outros bancos locais).

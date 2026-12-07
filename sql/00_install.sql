@@ -1,18 +1,4 @@
--- =====================================================================
--- 00_install.sql — Instalação completa do banco a partir do zero
---
--- Responsável: Pessoa B
--- Uso:
---   psql "$DB_URL" -v ON_ERROR_STOP=1 -f sql/00_install.sql
---
--- ATENÇÃO:
---   * Este script é destrutivo na etapa 1 (01_schema.sql faz DROP CASCADE).
---   * NÃO execute com `psql -1` (transação única): o script 07_carga.sql
---     abre transação própria (BEGIN/COMMIT) para desligar e religar o
---     trigger trg_reserva_limite com segurança transacional.
--- =====================================================================
 
--- Interrompe imediatamente a instalação se qualquer comando falhar.
 \set ON_ERROR_STOP on
 
 -- ---------------------------------------------------------------------

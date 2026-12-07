@@ -1,18 +1,4 @@
--- =====================================================================
--- 11_role.sql — Role da aplicação com privilégio mínimo (Pessoa B)
---
--- Pré-requisitos: 05_functions.sql, 06_views.sql e 08_ocupacao.sql.
---
--- Política de acesso da role app_reservas:
---   * PODE executar : criar_reserva, cancelar_reserva e taxa_ocupacao;
---   * PODE ler      : v_agenda_dia, v_reservas_usuario e mv_ocupacao_mensal;
---   * NÃO PODE      : ler, inserir, alterar ou apagar tabelas diretamente,
---                     nem criar objetos no schema public (erro 42501).
---
--- Segurança:
---   A senha abaixo é apenas para desenvolvimento local. Em produção,
---   injete credenciais por variável de ambiente ou gerenciador de segredos.
--- =====================================================================
+
 
 \set ON_ERROR_STOP on
 
